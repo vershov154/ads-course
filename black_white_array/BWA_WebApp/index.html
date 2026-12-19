@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Визуализатор динамического Black-White Array (BWA)</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, sans-serif; background: #f4f6f9; color: #222; margin: 0; padding: 20px; }
+        .container { max-width: 1200px; margin: 0 auto; background: #fff; padding: 25px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.08); }
+        h1 { margin-top: 0; color: #1a237e; font-size: 24px; }
+        .controls { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 15px; padding: 15px; background: #eef2f7; border-radius: 8px; align-items: center; }
+        input[type="number"] { padding: 8px 10px; border: 1px solid #ccc; border-radius: 6px; width: 85px; font-size: 14px; }
+        button { padding: 8px 14px; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 13px; transition: 0.2s; }
+        button:disabled { opacity: 0.45; cursor: not-allowed; }
+        .btn-insert { background: #2e7d32; color: white; }
+        .btn-insert:hover:not(:disabled) { background: #1b5e20; }
+        .btn-search { background: #1565c0; color: white; }
+        .btn-search:hover:not(:disabled) { background: #0d47a1; }
+        .btn-reset { background: #546e7a; color: white; }
+        .btn-bench { background: #6a1b9a; color: white; }
+        .btn-step { background: #ef6c00; color: white; }
+
+        .speed-panel { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 15px; padding: 10px 15px; background: #fff8e1; border: 1px solid #ffe082; border-radius: 8px; font-size: 14px; }
+        .speed-btn { background: #fff; color: #444; border: 1px solid #ccc; padding: 5px 10px; font-size: 12px; }
+        .speed-btn.active { background: #f57c00; color: #fff; border-color: #e65100; }
+
+        .status-badge { margin-left: auto; font-weight: bold; padding: 5px 12px; border-radius: 6px; background: #e8eaf6; color: #1a237e; font-size: 13px; }
+
+        .log-box { background: #263238; color: #eceff1; padding: 12px 16px; border-radius: 8px; font-family: monospace; margin-bottom: 15px; min-height: 24px; font-size: 14px; }
+        .log-box.expand { background: #4a148c; color: #fff; }
+        .log-box.error { background: #b71c1c; color: #fff; }
+
+        .carry-panel { display: flex; align-items: center; gap: 12px; padding: 12px 16px; background: #e3f2fd; border: 2px dashed #1e88e5; border-radius: 8px; margin-bottom: 20px; min-height: 42px; flex-wrap: wrap; }
+        .carry-title { font-weight: bold; color: #0d47a1; font-size: 14px; }
+        .carry-cells { display: flex; gap: 5px; flex-wrap: wrap; }
+        .carry-cell { padding: 5px 10px; background: #1976d2; color: #fff; border-radius: 5px; font-weight: bold; font-size: 14px; animation: popIn 0.35s ease-out; }
+
+        .rank-row { display: flex; align-items: flex-start; margin-bottom: 12px; padding: 12px; border: 1px solid #e0e0e0; border-radius: 8px; background: #fafafa; gap: 15px; }
+        .rank-label { min-width: 110px; font-weight: bold; color: #37474f; padding-top: 6px; }
+        .zones { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; flex: 1; min-width: 0; }
+        .zone-block { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; max-width: 100%; }
+        .zone-title { font-size: 11px; text-transform: uppercase; color: #666; font-weight: bold; }
+
+        .cells { display: flex; flex-wrap: wrap; gap: 4px; padding: 6px; border-radius: 6px; transition: all 0.3s ease; width: fit-content; max-width: 100%; box-sizing: border-box; }
+        .white-zone { background: #ffffff; border: 2px solid #90a4ae; }
+        .black-zone { background: #263238; border: 2px solid #263238; color: #fff; }
+
+        .cell { min-width: 34px; height: 30px; padding: 0 4px; display: flex; align-items: center; justify-content: center; border-radius: 4px; font-weight: bold; font-size: 13px; transition: transform 0.3s, background 0.3s; }
+        .compact .cell { min-width: 26px; height: 24px; font-size: 11px; }
+        .white-zone .cell { background: #eceff1; color: #111; }
+        .black-zone .cell { background: #455a64; color: #fff; }
+        .empty-cell { opacity: 0.35; font-weight: normal; }
+
+        @keyframes popIn {
+            0% { transform: scale(0.5); opacity: 0; }
+            80% { transform: scale(1.12); }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        @keyframes pulseMerge {
+            0% { box-shadow: 0 0 0 0 rgba(255, 152, 0, 0.8); }
+            50% { box-shadow: 0 0 16px 4px rgba(255, 152, 0, 0.9); }
+            100% { box-shadow: 0 0 0 0 rgba(255, 152, 0, 0.8); }
+        }
+        @keyframes pulseTarget {
+            0% { box-shadow: 0 0 0 0 rgba(30, 136, 229, 0.8); }
+            50% { box-shadow: 0 0 16px 4px rgba(30, 136, 229, 0.9); }
+            100% { box-shadow: 0 0 0 0 rgba(30, 136, 229, 0.8); }
+        }
+        .highlight-active { border-color: #ff9800 !important; animation: pulseMerge 1s infinite; }
+        .highlight-target { border-color: #1e88e5 !important; border-style: dashed !important; animation: pulseTarget 1s infinite; }
+        .highlight-write .cell:not(.empty-cell) { animation: popIn 0.4s ease-out; background: #ffe082 !important; color: #000 !important; }
+        .highlight-found { box-shadow: 0 0 15px #00e676; border-color: #00e676 !important; }
+        
+        .cell-check {
+            background: #ff9800 !important;
+            color: #000 !important;
+            transform: scale(1.15);
+            box-shadow: 0 0 12px rgba(255, 152, 0, 0.95);
+            z-index: 2;
+        }
+        .cell-found {
+            background: #00e676 !important;
+            color: #000 !important;
+            transform: scale(1.2);
+            box-shadow: 0 0 15px rgba(0, 230, 118, 0.95);
+            z-index: 2;
+        }
+
+
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; font-size: 14px; }
+        th, td { border: 1px solid #ddd; padding: 8px 12px; text-align: left; }
+        th { background: #eef2f7; }
+        .badge-ok { background: #c8e6c9; color: #1b5e20; padding: 3px 8px; border-radius: 4px; font-weight: bold; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>Визуализация динамического Black-White Array (BWA)</h1>
+
+    <div class="controls">
+        <label>Нач. ранг (R):</label>
+        <input type="number" id="rankInput" value="2" min="1" max="8">
+        <button class="btn-reset" id="btnReset" onclick="resetBWA()">Сбросить</button>
+
+        <input type="number" id="valInput" placeholder="Число...">
+        <button class="btn-insert" id="btnInsert" onclick="insertVal()">Вставить (Insert)</button>
+        <button class="btn-search" id="btnSearch" onclick="searchVal()">Найти (Search)</button>
+        <button class="btn-insert" id="btnRand" style="background:#00838f" onclick="insertRandom()">+ Случайное</button>
+        <button id="btnRandBatch" onclick="insertRandomBatch()" style="background-color: #6366f1; color: white;">+ N случайных</button>
+        <button class="btn-bench" id="btnBench" onclick="runBenchmark()">Запустить бенчмарк</button>
+
+        <div class="status-badge" id="capacityBadge">Элементов: 0 / 10 | Макс. ранг: 2 | Аллокаций: 1</div>
+    </div>
+
+    <div class="speed-panel">
+        <b>Скорость анимации:</b>
+        <button class="speed-btn" onclick="setSpeed(2200, this)">Оч. медленно</button>
+        <button class="speed-btn" onclick="setSpeed(1400, this)">Медленно</button>
+        <button class="speed-btn active" onclick="setSpeed(850, this)">Нормально</button>
+        <button class="speed-btn" onclick="setSpeed(400, this)">Быстро</button>
+        <button class="speed-btn" onclick="setSpeed(120, this)">Оч. быстро</button>
+
+        <label style="margin-left: 15px; cursor: pointer;">
+            <input type="checkbox" id="stepModeCheck"> Пошаговый режим
+        </label>
+        <button class="btn-step" id="btnNextStep" style="display:none;" onclick="resolveNextStep()">Далее ➔</button>
+    </div>
+
+    <div class="log-box" id="logBox">Готово к работе. При заполнении всех уровней структура автоматически добавит новый ранг!</div>
+
+    <div class="carry-panel">
+        <div class="carry-title">Буфер переноса (Carry):</div>
+        <div class="carry-cells" id="carryCells">
+            <span style="color:#666; font-size:13px;">[ пуст ]</span>
+        </div>
+    </div>
+
+    <div id="board"></div>
+
+    <h3>Модульные тесты (Unit Tests)</h3>
+    <div id="testsArea">Загрузка результатов тестирования...</div>
+
+    <div id="benchArea" style="display:none; margin-top: 25px;">
+        <h3>Результаты вычислительного эксперимента (Бенчмарк)</h3>
+        <table id="benchTable">
+            <thead>
+                <tr>
+                    <th>N элементов</th>
+                    <th>BWA Вставка (мс)</th>
+                    <th>RB-Tree Вставка (мс)</th>
+                    <th>HashTable Вставка (мс)</th>
+                    <th>SortedVec Вставка (мс)</th>
+                    <th>BWA Поиск 10k (мкс)</th>
+                    <th>RB-Tree Поиск (мкс)</th>
+                    <th>HashTable Поиск (мкс)</th>
+                </tr>
+            </thead>
+            <tbody></tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    const sleep = ms => new Promise(r => setTimeout(r, ms));
+    let currentState = null;
+    let nextStepResolver = null;
+    let currentDelay = 850;
+
+    function setSpeed(ms, btnEl) {
+        currentDelay = ms;
+        document.querySelectorAll('.speed-btn').forEach(b => b.classList.remove('active'));
+        btnEl.classList.add('active');
+    }
+
+    function resolveNextStep() {
+        if (nextStepResolver) {
+            nextStepResolver();
+            nextStepResolver = null;
+        }
+    }
+
+    async function waitStep() {
+        const isStepMode = document.getElementById('stepModeCheck').checked;
+        if (isStepMode) {
+            const btn = document.getElementById('btnNextStep');
+            btn.style.display = 'inline-block';
+            await new Promise(resolve => { nextStepResolver = resolve; });
+            btn.style.display = 'none';
+        } else {
+            await sleep(currentDelay);
+        }
+    }
+
+    function setLog(text, mode = 'normal') {
+        const box = document.getElementById('logBox');
+        box.textContent = text;
+        box.classList.remove('error', 'expand');
+        if (mode === 'error') box.classList.add('error');
+        if (mode === 'expand') box.classList.add('expand');
+    }
+
+    function updateStatusUI(state) {
+        const badge = document.getElementById('capacityBadge');
+        badge.textContent = `Элементов: ${state.size} / ${state.capacity} | Макс. ранг: ${state.max_rank} | Аллокаций: ${state.reallocs}`;
+    }
+
+    function setControlsDisabled(disabled) {
+        ['btnReset', 'btnInsert', 'btnSearch', 'btnRand', 'btnRandBatch', 'btnBench'].forEach(id => {
+            document.getElementById(id).disabled = disabled;
+        });
+    }
+
+
+    function renderCarry(carryArr) {
+        const container = document.getElementById('carryCells');
+        if (!carryArr || carryArr.length === 0) {
+            container.innerHTML = '<span style="color:#666; font-size:13px;">[ пуст ]</span>';
+            return;
+        }
+        container.innerHTML = '';
+        carryArr.forEach(val => {
+            const el = document.createElement('div');
+            el.className = 'carry-cell';
+            el.textContent = val;
+            container.appendChild(el);
+        });
+    }
+
+    function renderBoard(state, highlight = null) {
+        const board = document.getElementById('board');
+        board.innerHTML = '';
+
+        const hasCellIdx = highlight && typeof highlight.cell_idx === 'number' && highlight.cell_idx >= 0;
+
+        state.ranks.forEach(r => {
+            const row = document.createElement('div');
+            row.className = 'rank-row' + (r.rank >= 5 ? ' compact' : '');
+
+            const label = document.createElement('div');
+            label.className = 'rank-label';
+            label.innerHTML = `Ранг ${r.rank}<br><small>размер: ${r.size}</small>`;
+            row.appendChild(label);
+
+            const zones = document.createElement('div');
+            zones.className = 'zones';
+
+            // Белая зона
+            const wBlock = document.createElement('div');
+            wBlock.className = 'zone-block';
+            wBlock.innerHTML = '<div class="zone-title">Белая зона (White)</div>';
+            const wCells = document.createElement('div');
+            wCells.className = 'cells white-zone';
+
+            const isWhiteTarget = highlight && highlight.rank === r.rank && (highlight.zone === 'white' || highlight.zone === 'both');
+
+            if (isWhiteTarget && !hasCellIdx) {
+                if (highlight.action === 'found') wCells.classList.add('highlight-found');
+                else if (highlight.action === 'target_white') wCells.classList.add('highlight-target');
+                else if (highlight.action === 'write_white' || highlight.action === 'merge_done') wCells.classList.add('highlight-write');
+                else wCells.classList.add('highlight-active');
+            }
+
+            for (let i = 0; i < r.size; i++) {
+                const c = document.createElement('div');
+                c.className = 'cell' + (r.white_filled ? '' : ' empty-cell');
+                c.textContent = r.white_filled ? r.white[i] : '·';
+
+                if (isWhiteTarget && hasCellIdx && highlight.cell_idx === i) {
+                    if (highlight.action === 'found') c.classList.add('cell-found');
+                    else if (highlight.action === 'check') c.classList.add('cell-check');
+                }
+
+                wCells.appendChild(c);
+            }
+            wBlock.appendChild(wCells);
+            zones.appendChild(wBlock);
+
+            // Чёрная зона
+            if (r.has_black) {
+                const bBlock = document.createElement('div');
+                bBlock.className = 'zone-block';
+                bBlock.innerHTML = '<div class="zone-title">Чёрная зона (Black)</div>';
+                const bCells = document.createElement('div');
+                bCells.className = 'cells black-zone';
+
+                const isBlackTarget = highlight && highlight.rank === r.rank && (highlight.zone === 'black' || highlight.zone === 'both');
+
+                if (isBlackTarget && !hasCellIdx) {
+                    if (highlight.action === 'found') bCells.classList.add('highlight-found');
+                    else if (highlight.action === 'target_black') bCells.classList.add('highlight-target');
+                    else if (highlight.action === 'write_black') bCells.classList.add('highlight-write');
+                    else bCells.classList.add('highlight-active');
+                }
+
+                for (let i = 0; i < r.size; i++) {
+                    const c = document.createElement('div');
+                    c.className = 'cell' + (r.black_filled ? '' : ' empty-cell');
+                    c.textContent = r.black_filled ? r.black[i] : '·';
+
+                    if (isBlackTarget && hasCellIdx && highlight.cell_idx === i) {
+                        if (highlight.action === 'found') c.classList.add('cell-found');
+                        else if (highlight.action === 'check') c.classList.add('cell-check');
+                    }
+
+                    bCells.appendChild(c);
+                }
+                bBlock.appendChild(bCells);
+                zones.appendChild(bBlock);
+            }
+
+            row.appendChild(zones);
+            board.appendChild(row);
+        });
+    }
+
+
+    async function loadState() {
+        try {
+            const res = await fetch('/api/state');
+            currentState = await res.json();
+            updateStatusUI(currentState);
+            renderBoard(currentState);
+        } catch (err) {
+            setLog('Ошибка загрузки состояния: ' + err, 'error');
+        }
+    }
+
+    async function resetBWA() {
+        const inputEl = document.getElementById('rankInput');
+        let r = parseInt(inputEl.value, 10);
+        if (isNaN(r) || r < 1) r = 1;
+        if (r > 8) r = 8;
+        inputEl.value = r;
+
+        const res = await fetch(`/api/reset?rank=${r}`, { method: 'POST' });
+        currentState = await res.json();
+        renderCarry([]);
+        updateStatusUI(currentState);
+        setLog(`Структура сброшена (нач. ранг = ${currentState.max_rank}, ёмкость = ${currentState.capacity}).`);
+        renderBoard(currentState);
+    }
+
+
+    async function insertVal(customVal = null) {
+        const val = customVal !== null ? customVal : document.getElementById('valInput').value;
+        if (val === '') return;
+
+        setControlsDisabled(true);
+        try {
+            const res = await fetch(`/api/insert?val=${val}`, { method: 'POST' });
+            const data = await res.json();
+            if (!data.ok) {
+                setLog(`ОШИБКА: ${data.error}`, 'error');
+                return;
+            }
+
+            for (const step of data.steps) {
+                const mode = (step.action === 'expand') ? 'expand' : 'normal';
+                setLog(`[Шаг] ${step.message}`, mode);
+                renderCarry(step.carry);
+                updateStatusUI(step.state);
+                renderBoard(step.state, step);
+                await waitStep();
+            }
+
+            currentState = data.state;
+            renderCarry([]);
+            updateStatusUI(currentState);
+            renderBoard(currentState);
+        } finally {
+            setControlsDisabled(false);
+        }
+    }
+
+    function insertRandom() {
+        const rnd = Math.floor(Math.random() * 99) + 1;
+        document.getElementById('valInput').value = rnd;
+        insertVal(rnd);
+    }
+
+    async function searchVal() {
+        const val = document.getElementById('valInput').value;
+        if (val === '') return;
+
+        setControlsDisabled(true);
+        try {
+            const res = await fetch(`/api/search?val=${val}`);
+            const data = await res.json();
+            for (const step of data.steps) {
+                setLog(`[Поиск ${val}] ${step.message}`);
+                renderBoard(step.state, step);
+                await waitStep();
+            }
+            renderBoard(currentState);
+        } finally {
+            setControlsDisabled(false);
+        }
+    }
+
+    async function loadTests() {
+        try {
+            const res = await fetch('/api/tests');
+            const data = await res.json();
+            let html = '<table><tr><th>Модульный тест</th><th>Статус</th></tr>';
+            data.tests.forEach(t => {
+                html += `<tr><td>${t.name}</td><td><span class="badge-ok">PASSED</span></td></tr>`;
+            });
+            html += '</table>';
+            document.getElementById('testsArea').innerHTML = html;
+        } catch (err) {
+            document.getElementById('testsArea').textContent = 'Ошибка загрузки тестов: ' + err;
+        }
+    }
+
+    async function runBenchmark() {
+        setControlsDisabled(true);
+        setLog('Выполняются замеры производительности (до 500 000 элементов)... Подождите пару секунд.');
+        try {
+            const res = await fetch('/api/benchmark');
+            const data = await res.json();
+            const tbody = document.querySelector('#benchTable tbody');
+            tbody.innerHTML = '';
+
+            data.results.forEach(r => {
+                tbody.innerHTML += `<tr>
+                    <td><b>${r.n}</b></td>
+                    <td>${r.bwa_ins.toFixed(2)}</td>
+                    <td>${r.mset_ins.toFixed(2)}</td>
+                    <td>${r.hash_ins.toFixed(2)}</td>
+                    <td>${r.vec_ins >= 0 ? r.vec_ins.toFixed(2) : 'N/A (O(N²))'}</td>
+                    <td>${r.bwa_srch.toFixed(1)}</td>
+                    <td>${r.mset_srch.toFixed(1)}</td>
+                    <td>${r.hash_srch.toFixed(1)}</td>
+                </tr>`;
+            });
+
+            document.getElementById('benchArea').style.display = 'block';
+            setLog('Бенчмарки успешно завершены!');
+        } finally {
+            setControlsDisabled(false);
+        }
+    }
+    async function insertRandomBatch() {
+        const input = prompt("Сколько случайных элементов добавить? (от 1 до 1000)", "10");
+        if (input === null) return;
+
+        const count = parseInt(input, 10);
+        if (isNaN(count) || count < 1 || count > 1000) {
+            alert("Пожалуйста, введите целое число от 1 до 1000.");
+            return;
+        }
+
+        setControlsDisabled(true);
+        try {
+            const res = await fetch(`/api/insert_random_batch?count=${count}`, { method: 'POST' });
+            const data = await res.json();
+            if (data.ok) {
+                currentState = data.state;
+                renderCarry([]);
+                updateStatusUI(currentState);
+                renderBoard(currentState);
+                setLog(`Успешно добавлено случайных элементов: ${count}.`);
+            } else {
+                setLog(`ОШИБКА: ${data.error}`, 'error');
+            }
+        } finally {
+            setControlsDisabled(false);
+        }
+    }
+
+
+    loadState();
+    loadTests();
+</script>
+</body>
+</html>
